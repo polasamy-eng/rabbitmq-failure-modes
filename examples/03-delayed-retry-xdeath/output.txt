@@ -1,0 +1,31 @@
+# RabbitMQ 4.4.2 (rabbitmq:4.4.2-management), single node, captured 2026-12-30
+# AMQP_URL=amqp://devsaas:devsaas@localhost:5672/%2F
+
+$ python3 retry_with_xdeath.py
+published order-4711 to ex.work, retry TTL 2000 ms
+
+[  0.0s] attempt 1 for order-4711 (retries so far=0)
+    x-first-death-queue=None x-last-death-reason=None
+    simulated failure -> basic_nack(requeue=False), broker dead-letters to ex.retry -> q.retry.2s
+
+[  2.0s] attempt 2 for order-4711 (retries so far=1)
+    x-death: queue=q.retry.2s reason=expired count=1 routing-keys=['retry']
+    x-death: queue=q.work reason=rejected count=1 routing-keys=['work']
+    x-first-death-queue=q.work x-last-death-reason=expired
+    simulated failure -> basic_nack(requeue=False), broker dead-letters to ex.retry -> q.retry.2s
+
+[  4.0s] attempt 3 for order-4711 (retries so far=2)
+    x-death: queue=q.retry.2s reason=expired count=2 routing-keys=['retry']
+    x-death: queue=q.work reason=rejected count=2 routing-keys=['work']
+    x-first-death-queue=q.work x-last-death-reason=expired
+    giving up after 3 attempts -> basic_ack
+
+work queue drained
+
+$ python3 ttl_head_of_line.py
+published to q.ttl.hol: slow-expiry-10s (TTL 10s) then fast-expiry-1s (TTL 1s)
+[t= 3s] messages=2
+[t= 6s] messages=2
+[t=11s] messages=0
+the 1s message could not expire until the 10s message in front of it did
+

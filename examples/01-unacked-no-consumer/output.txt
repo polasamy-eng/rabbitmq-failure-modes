@@ -1,0 +1,73 @@
+# RabbitMQ 4.4.2 (rabbitmq:4.4.2-management), single node, captured 2026-12-30
+# AMQP_URL=amqp://devsaas:devsaas@localhost:5672/%2F
+
+$ python3 broken_poller.py --hold 6
+$ rabbitmqctl list_queues name messages messages_ready messages_unacknowledged consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	messages_ready	messages_unacknowledged	consumers
+q.unacked.demo	10	6	4	0
+
+published 10 messages to q.unacked.demo
+basic_get -> job-1 (delivery_tag=1, acked=no)
+basic_get -> job-2 (delivery_tag=2, acked=no)
+basic_get -> job-3 (delivery_tag=3, acked=no)
+basic_get -> job-4 (delivery_tag=4, acked=no)
+holding 4 deliveries unacked on channel 1
+sleeping 6s - snapshot the queue now
+exiting without acking: the broker requeues the unacked deliveries
+
+$ rabbitmqctl list_queues name messages messages_ready messages_unacknowledged consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	messages_ready	messages_unacknowledged	consumers
+q.unacked.demo	10	10	0	0
+
+$ python3 fixed_consumer.py --max-messages 10
+consuming q.unacked.demo with prefetch_count=2
+handled job-1 (delivery_tag=1) - unacked in flight never exceeds 2
+handled job-2 (delivery_tag=2) - unacked in flight never exceeds 2
+handled job-3 (delivery_tag=3) - unacked in flight never exceeds 2
+handled job-4 (delivery_tag=4) - unacked in flight never exceeds 2
+handled job-5 (delivery_tag=5) - unacked in flight never exceeds 2
+handled job-6 (delivery_tag=6) - unacked in flight never exceeds 2
+handled job-7 (delivery_tag=7) - unacked in flight never exceeds 2
+handled job-8 (delivery_tag=8) - unacked in flight never exceeds 2
+handled job-9 (delivery_tag=9) - unacked in flight never exceeds 2
+handled job-10 (delivery_tag=10) - unacked in flight never exceeds 2
+done, acked 10 messages
+
+$ rabbitmqctl list_queues name messages messages_ready messages_unacknowledged consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	messages_ready	messages_unacknowledged	consumers
+q.unacked.demo	0	0	0	0
+
+# second run: broker restarted with consumer_timeout=5000 ms (the default is 1800000)
+
+$ rabbitmqctl eval "application:get_env(rabbit, consumer_timeout)."
+{ok,5000}
+
+$ python3 ack_timeout.py --hold 8
+holding the delivery unacked for up to 8s...
+consumer received job-1 (delivery_tag=1), acking nothing
+broker cancelled the consumer (consumer cancel notification)
+consumer cancelled by the broker; the channel itself stays open
+after the wait: messages=1, consumers=1
+
+$ rabbitmqctl list_queues name messages messages_ready messages_unacknowledged consumers
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages	messages_ready	messages_unacknowledged	consumers
+q.probe.classic.autodelete	0	0	0	0
+q.ttl.hol	0	0	0	0
+q.unacked.timeout	1	0	1	1
+q.prio.quorum.max1	0	0	0	0
+q.retry.2s	0	0	0	0
+q.work	0	0	0	0
+q.unacked.demo	0	0	0	0
+q.prio.classic.max1	0	0	0	0
+q.probe.quorum	3	3	0	0
+q.prio.classic.max10	0	0	0	0
+q.probe.classic	3	3	0	0
+

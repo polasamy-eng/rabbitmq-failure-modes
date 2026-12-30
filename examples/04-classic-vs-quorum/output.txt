@@ -1,0 +1,65 @@
+# RabbitMQ 4.4.2 (rabbitmq:4.4.2-management), single node, captured 2026-12-30
+# AMQP_URL=amqp://devsaas:devsaas@localhost:5672/%2F
+
+$ python3 queue_type_probe.py
+
+--- classic queue, durable=False (non-durable, non-exclusive)
+    ConnectionClosedByBroker: (541, 'INTERNAL_ERROR - Feature `transient_nonexcl_queues` is deprecated.\nBy default, this feature is not permitted anymore.\nThe feature will be removed from a future major RabbitMQ version, regardless of the configuration; actual version to be determined.\nTo...')
+
+--- classic queue, durable=True, auto_delete=True
+    OK
+
+--- quorum queue, durable=False (rejected before the queue type is considered)
+    ConnectionClosedByBroker: (541, 'INTERNAL_ERROR - Feature `transient_nonexcl_queues` is deprecated.\nBy default, this feature is not permitted anymore.\nThe feature will be removed from a future major RabbitMQ version, regardless of the configuration; actual version to be determined.\nTo...')
+
+--- quorum queue, exclusive=True
+    ChannelClosedByBroker: (406, "PRECONDITION_FAILED - invalid property 'exclusive-owner' for queue 'q.probe.quorum.exclusive' in vhost '/'")
+
+--- quorum queue, auto_delete=True
+    ChannelClosedByBroker: (406, "PRECONDITION_FAILED - invalid property 'auto-delete' for queue 'q.probe.quorum.autodelete' in vhost '/'")
+
+--- unknown x-queue-type
+    ChannelClosedByBroker: (406, 'PRECONDITION_FAILED - invalid arg \'x-queue-type\' for queue \'q.probe.bogus\' in vhost \'/\': "unsupported queue type \'classic-mirrored\'"')
+
+--- classic queue, durable=True (the normal case)
+    OK
+
+--- quorum queue, durable=True (the normal case)
+    OK
+
+--- redeclaring an existing classic queue as quorum (the migration mistake)
+    ChannelClosedByBroker: (406, "PRECONDITION_FAILED - inequivalent arg 'x-queue-type' for queue 'q.probe.classic' in vhost '/': received 'quorum' but current is 'classic'")
+
+--- redeclaring the same queue with different arguments (inequivalent arg)
+    ChannelClosedByBroker: (406, "PRECONDITION_FAILED - inequivalent arg 'x-max-priority' for queue 'q.probe.classic' in vhost '/': received the value '5' of type 'signedint' but current is none")
+
+both queues now hold the same three messages; compare them with:
+    rabbitmqctl list_queues name type durable messages consumers members
+
+$ rabbitmqctl list_queues name type durable messages consumers members
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	type	durable	messages	consumers	members
+q.probe.classic.autodelete	classic	true	0	0	[rabbit@localhost]
+q.ttl.hol	classic	true	0	0	[rabbit@localhost]
+q.prio.quorum.max1	quorum	true	0	0	[rabbit@localhost]
+q.retry.2s	classic	true	0	0	[rabbit@localhost]
+q.work	classic	true	0	0	[rabbit@localhost]
+q.unacked.demo	classic	true	0	0	[rabbit@localhost]
+q.prio.classic.max1	classic	true	0	0	[rabbit@localhost]
+q.probe.quorum	quorum	true	0	0	[rabbit@localhost]
+q.prio.classic.max10	classic	true	0	0	[rabbit@localhost]
+q.probe.classic	classic	true	3	0	[rabbit@localhost]
+
+$ rabbitmqctl set_policy ha-all ".*" '{"ha-mode":"all"}' --apply-to queues
+Setting policy "ha-all" for pattern ".*" to "{"ha-mode":"all"}" with priority "0" for vhost "/" ...
+Error:
+Validation failed
+
+[{<<"ha-mode">>,<<"all">>}] are not recognised policy settings
+
+
+$ rabbitmqctl list_policies
+Listing policies for vhost "/" ...
+
+

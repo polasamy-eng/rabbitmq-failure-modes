@@ -1,0 +1,21 @@
+# RabbitMQ 4.4.2 (rabbitmq:4.4.2-management), single node, captured 2026-12-30
+# AMQP_URL=amqp://devsaas:devsaas@localhost:5672/%2F
+
+$ python3 priority_ordering.py
+q.prio.quorum.max1: (406, "PRECONDITION_FAILED - invalid arg 'x-max-priority' for queue 'q.prio.quorum.max1' in vhost '/' of queue type rabbit_quorum_queue")
+    the broker rejects x-max-priority on a quorum queue; declaring it again without the argument
+published into each queue: low(priority=1), high(priority=9), mid(priority=5)
+
+q.prio.classic.max1      type=classic  x-max-priority=1        drain order: low(priority=1) -> high(priority=9) -> mid(priority=5)
+q.prio.classic.max10     type=classic  x-max-priority=10       drain order: high(priority=9) -> mid(priority=5) -> low(priority=1)
+q.prio.quorum.max1       type=quorum   x-max-priority=rejected drain order: high(priority=9) -> mid(priority=5) -> low(priority=1)
+
+$ rabbitmqctl list_queues name type messages
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	type	messages
+q.prio.quorum.max1	quorum	0
+q.unacked.demo	classic	0
+q.prio.classic.max1	classic	0
+q.prio.classic.max10	classic	0
+
